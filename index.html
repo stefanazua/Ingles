@@ -15,6 +15,11 @@
       margin: 0; background: var(--bg); color: var(--text); overflow-anchor: none;
       padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
+    body.dictando-lock {
+      position: fixed;
+      width: 100%;
+      overflow: hidden;
+    }
     .container { width: 100%; max-width: 1120px; margin: 0 auto; overflow-anchor: none; }
     .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px; border: 1px solid #243247; overflow-anchor: none; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
@@ -35,6 +40,29 @@
       width: 100%; height: 96px; min-height: 96px; max-height: 96px;
       resize: none; overflow-y: auto; overflow-anchor: none;
       background: #0f172a; border: 1px solid var(--soft);
+    }
+    .textarea-oculto-al-dictar {
+      height: 0 !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .dictando-banner {
+      display: none;
+      padding: 12px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      margin-bottom: 8px;
+    }
+    .dictando-banner.active {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
     button.primary { background: var(--accent); color: #082f49; font-weight: 700; }
     button.success { background: var(--green); color: #052e16; font-weight: 700; }
@@ -161,6 +189,10 @@
           <label class="hint" for="textoDictado" style="display:block; margin-bottom:6px;">
             <strong>Comparar texto (dictado del teclado o pegado):</strong>
           </label>
+          <div id="dictandoBanner" class="dictando-banner">
+            <span class="hint" style="color:var(--accent); font-weight:600;">🎙️ Dictando... el texto aparecerá completo al terminar.</span>
+            <button class="success" type="button" onclick="finalizarVistaDictado(true)">Listo y comparar</button>
+          </div>
           <textarea id="textoDictado" lang="en-US" placeholder="Dicta o pega aquí lo que leíste en inglés..."></textarea>
           <div class="row" style="margin-top:8px;">
             <button class="primary" type="button" onclick="compararTextoManual()">🔍 Comparar texto y calcular nota</button>
@@ -236,6 +268,8 @@
   let transcripcionFinal = '';
   let mediaRecorder = null;
   let audioChunks = [];
+  let scrollAntesDictar = 0;
+  let timerFinDictado = null;
 
   function apiCall(paramsObj) {
     return new Promise((resolve, reject) => {
@@ -270,12 +304,53 @@
   }
 
   window.onload = () => {
-    const ta = document.getElementById('textoDictado');
-    ta.addEventListener('input', () => {
-      requestAnimationFrame(() => { ta.scrollTop = ta.scrollHeight; });
-    });
+    configurarDictadoSinSalto();
     cargarTodo(false);
   };
+
+  function configurarDictadoSinSalto() {
+    const ta = document.getElementById('textoDictado');
+    const banner = document.getElementById('dictandoBanner');
+    if (!ta || !banner) return;
+
+    ta.addEventListener('focus', () => {
+      scrollAntesDictar = window.scrollY || window.pageYOffset || 0;
+      ta.classList.add('textarea-oculto-al-dictar');
+      banner.classList.add('active');
+      document.body.style.top = `-${scrollAntesDictar}px`;
+      document.body.classList.add('dictando-lock');
+    });
+
+    ta.addEventListener('input', () => {
+      clearTimeout(timerFinDictado);
+      timerFinDictado = setTimeout(() => {
+        finalizarVistaDictado(false);
+      }, 1400);
+    });
+
+    ta.addEventListener('blur', () => {
+      setTimeout(() => finalizarVistaDictado(false), 250);
+    });
+  }
+
+  function finalizarVistaDictado(compararAhora) {
+    const ta = document.getElementById('textoDictado');
+    const banner = document.getElementById('dictandoBanner');
+    if (!ta || !banner) return;
+
+    clearTimeout(timerFinDictado);
+    document.body.classList.remove('dictando-lock');
+    document.body.style.top = '';
+    window.scrollTo(0, scrollAntesDictar);
+
+    banner.classList.remove('active');
+    ta.classList.remove('textarea-oculto-al-dictar');
+    ta.scrollTop = 0;
+
+    if (compararAhora) {
+      compararTextoManual();
+    }
+  }
 
   function abrirLecturaFija() {
     if (!MISION) return;
