@@ -25,10 +25,12 @@
     .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.4s; }
     .pill { background: #0284c7; padding: 4px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: 700; display: inline-block; }
     .pill-src { background: var(--soft); color: var(--muted); font-weight: 500; }
-    button, select {
+    button, select, textarea {
       background: var(--soft); color: var(--text); border: none; padding: 11px 15px;
-      border-radius: 12px; font-size: 0.95rem; cursor: pointer; min-height: 44px;
+      border-radius: 12px; font-size: 0.95rem;
     }
+    button, select { cursor: pointer; min-height: 44px; }
+    textarea { width: 100%; min-height: 82px; resize: vertical; background: #0f172a; border: 1px solid var(--soft); }
     button.primary { background: var(--accent); color: #082f49; font-weight: 700; }
     button.success { background: var(--green); color: #052e16; font-weight: 700; }
     button.danger { background: var(--red); color: #fff; font-weight: 700; }
@@ -58,6 +60,7 @@
       margin-top: 12px; padding: 12px; border-radius: 12px; background: #0f172a;
       border: 1px dashed var(--soft); display: none;
     }
+    .compare-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--soft); }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th, td { padding: 8px; text-align: left; border-bottom: 1px solid var(--soft); }
     .hint { color: var(--muted); font-size: 0.86rem; line-height: 1.4; }
@@ -129,15 +132,26 @@
           <strong>🎙️ 1. Lectura en voz alta (Speaking)</strong>
           <span id="notaPronBadge" class="grade">Nota: --</span>
         </div>
-        <p class="hint">Presiona grabar y lee el texto en voz alta en inglés.</p>
+        <p class="hint">Intenta dictado directo o, si tu equipo lo bloquea, dicta/pega tu lectura abajo para comparar palabras.</p>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="danger" id="btnGrabar" type="button" onclick="iniciarGrabacion()">🎤 Empezar a leer</button>
           <button id="btnParar" type="button" onclick="detenerGrabacion()" disabled>⏹ Terminar y evaluar voz</button>
         </div>
         <div id="transcriptBox" style="margin-top:10px; font-size:0.9rem; color:var(--muted);"></div>
 
+        <div class="compare-box">
+          <label class="hint" for="textoDictado" style="display:block; margin-bottom:6px;">
+            <strong>Comparar texto (dictado del teclado o pegado):</strong> toca el cuadro y usa el micrófono de tu teclado en inglés.
+          </label>
+          <textarea id="textoDictado" lang="en-US" placeholder="Dicta o pega aquí lo que leíste en inglés..."></textarea>
+          <div class="row" style="margin-top:8px;">
+            <button class="primary" type="button" onclick="compararTextoManual()">🔍 Comparar texto y calcular nota</button>
+            <button type="button" onclick="limpiarComparacion()">Limpiar</button>
+          </div>
+        </div>
+
         <div id="fallbackAudioBox" class="fallback-box">
-          <div class="hint" style="margin-bottom:8px;"><strong>Grabación directa de audio:</strong> graba tu voz, escúchate y asigna tu nota (1.0–7.0).</div>
+          <div class="hint" style="margin-bottom:8px;"><strong>Respaldo de audio:</strong> graba tu voz, escúchate y, si no usas comparar texto, asigna tu nota manual (1.0–7.0).</div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <button type="button" id="btnRecAudio" onclick="toggleGrabacionAudio()">⏺ Grabar audio</button>
             <audio id="audioPlayback" controls style="max-width:100%; height:40px;"></audio>
@@ -268,6 +282,7 @@
     actualizarPill('notaPronBadge', null);
     document.getElementById('wordBox').style.display = 'none';
     document.getElementById('transcriptBox').textContent = '';
+    document.getElementById('textoDictado').value = '';
     document.getElementById('estadoFinal').textContent = '';
     document.getElementById('notaManualVoz').value = '';
     document.getElementById('btnFinalizar').disabled = false;
@@ -409,7 +424,7 @@
     if (!SpeechRec || !okMic) {
       document.getElementById('fallbackAudioBox').style.display = 'block';
       document.getElementById('transcriptBox').textContent =
-        'No se detectó dictado automático. Usa el grabador de audio de abajo y asigna tu nota de voz.';
+        'No se detectó dictado automático. Usa el cuadro "Comparar texto" o el respaldo de audio.';
       return;
     }
 
@@ -426,12 +441,14 @@
         if (e.results[i].isFinal) transcripcionFinal += ' ' + e.results[i][0].transcript;
         else interim += e.results[i][0].transcript;
       }
-      document.getElementById('transcriptBox').textContent = 'Escuchado: ' + (transcripcionFinal + ' ' + interim).trim();
+      const textoActual = (transcripcionFinal + ' ' + interim).trim();
+      document.getElementById('transcriptBox').textContent = 'Escuchado: ' + textoActual;
+      document.getElementById('textoDictado').value = textoActual;
     };
     recognition.onerror = (e) => {
       document.getElementById('fallbackAudioBox').style.display = 'block';
       document.getElementById('transcriptBox').textContent =
-        `Aviso micrófono (${e.error}): puedes usar la grabación de audio directa de abajo.`;
+        `Aviso micrófono (${e.error}): usa el cuadro "Comparar texto" o el respaldo de audio.`;
       document.getElementById('btnGrabar').disabled = false;
       document.getElementById('btnParar').disabled = true;
     };
@@ -452,7 +469,28 @@
     }
     document.getElementById('btnGrabar').disabled = false;
     document.getElementById('btnParar').disabled = true;
-    setTimeout(() => evaluarPronunciacion(transcripcionFinal), 400);
+    setTimeout(() => {
+      const texto = document.getElementById('textoDictado').value || transcripcionFinal;
+      evaluarPronunciacion(texto);
+    }, 400);
+  }
+
+  function compararTextoManual() {
+    const texto = (document.getElementById('textoDictado').value || '').trim();
+    if (!texto) {
+      document.getElementById('transcriptBox').textContent = 'Escribe o dicta primero lo que leíste para comparar.';
+      return;
+    }
+    document.getElementById('transcriptBox').textContent = 'Comparado con texto: ' + texto;
+    evaluarPronunciacion(texto);
+  }
+
+  function limpiarComparacion() {
+    document.getElementById('textoDictado').value = '';
+    document.getElementById('transcriptBox').textContent = '';
+    document.querySelectorAll('#lectorContainer .word').forEach(sp => sp.classList.remove('ok', 'miss'));
+    NOTA_PRON = null;
+    actualizarPill('notaPronBadge', null);
   }
 
   function evaluarPronunciacion(dicho) {
@@ -487,7 +525,7 @@
       mediaRecorder = new MediaRecorder(stream);
       mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
       mediaRecorder.onstop = () => {
-        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
         document.getElementById('audioPlayback').src = URL.createObjectURL(blob);
         stream.getTracks().forEach(t => t.stop());
       };
