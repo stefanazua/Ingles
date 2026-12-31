@@ -183,8 +183,7 @@
 </div>
 
 <script>
-  // PEGA AQUÍ TU URL /exec DE APPS SCRIPT:
-  const API_URL = 'PEGA_AQUI_TU_URL_EXEC';
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwN13zL_wOSXJ8n9N_7IGzmv13WSp3dSW1ebbDyEufJaGnFa860nfGzwL6BWxHC36Z8CA/exec';
 
   let PERFIL = null;
   let MISION = null;
@@ -220,7 +219,7 @@
       box.style.display = 'none';
       document.getElementById('appBody').style.display = 'block';
     } catch (err) {
-      box.innerHTML = '❌ Error al conectar con Google Apps Script. Verifica que pegaste tu URL <code>/exec</code> y publicaste con acceso "Cualquier usuario".';
+      box.innerHTML = '❌ Error al conectar con Google Apps Script. Verifica que la implementación tenga acceso "Cualquier usuario" y que el código JSON esté guardado.';
     }
   }
 
